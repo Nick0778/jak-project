@@ -59,6 +59,7 @@
 (define *all-vag* '())
 (define *all-screens* '())
 (define *all-gc* '())
+(define *cgo-objs-to-copy* '())
 
 (define *file-entry-map* (make-string-hash-table))
 
@@ -352,6 +353,14 @@
 (goal-src "levels/custom-tasks/sewer/sig-sewer-util-funcs.gc" "process-focusable") ;; some util functions code
 (goal-src "levels/custom-tasks/sewer/sig6-course.gc" "process-focusable") ;; bot course code
 (custom-level-cgo "LSS.DGO" "lsigsew/lsigsew.gd")
+
+;;;;;;;;;;;;;;;;;;;;;
+;; ART OBJS
+;;;;;;;;;;;;;;;;;;;;;
+
+;; copy art objects from all the cgo files (populated in cgo-file)
+;; this should run after any build-actor for common custom actors (ones added to custom_assets/jak2/models/common and game.gd)
+(copy-all-cgo-objs)
 
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ANIMATIONS

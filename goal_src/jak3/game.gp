@@ -59,6 +59,7 @@
 (define *all-vag* '())
 (define *all-screens* '())
 (define *all-gc* '())
+(define *cgo-objs-to-copy* '())
 
 (define *file-entry-map* (make-string-hash-table))
 
@@ -461,6 +462,14 @@
 ;; the DGO file
 (custom-level-cgo "ATA.DGO" "ato-actors/ato-actors.gd")
 |#
+
+;;;;;;;;;;;;;;;;;;;;;
+;; ART OBJS
+;;;;;;;;;;;;;;;;;;;;;
+
+;; copy art objects from all the cgo files (populated in cgo-file)
+;; this should run after any build-actor for common custom actors (ones added to custom_assets/jak3/models/common and game.gd)
+(copy-all-cgo-objs)
 
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ANIMATIONS
