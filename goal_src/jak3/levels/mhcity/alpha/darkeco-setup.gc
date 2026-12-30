@@ -1,0 +1,765 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: darkeco-setup.gc
+;; name in dgo: darkeco-setup
+;; dgos: LCTYDEST
+
+;; og:preserve-this
+;; This file comes from Jak 3 (Jul 12, 2004 prototype) and does not exist in the final version.
+;; Requires destroy-dark-eco-proto.gc (tower-layout, segment-layout, puffer-layout) and mh-squad-control-h.gc.
+
+;; DECOMP BEGINS
+
+(define *dark-tower-stages* (new 'static 'boxed-array :type int32 0 1 2 3 3 3 3 3 3 3 3))
+
+(define *dark-tower-minimap-indices* (new 'static 'boxed-array :type int32 0 1 2 10))
+
+(define *dark-tower-ent-names* (new 'static 'boxed-array :type string
+                                 "dark-tower-1"
+                                 "dark-tower-2"
+                                 "dark-tower-3"
+                                 "dark-tower-6"
+                                 "dark-tower-7"
+                                 "dark-tower-8"
+                                 "dark-tower-4"
+                                 "dark-tower-5"
+                                 "dark-tower-9"
+                                 "dark-tower-10"
+                                 "dark-tower-11"
+                                 )
+        )
+
+(define *dark-tower-locations* (new 'static 'boxed-array :type vector
+                                 (new 'static 'vector :x -1313095.6 :y 48865.28 :z 4368425.0 :w 1.0)
+                                 (new 'static 'vector :x -897392.6 :y 54599.68 :z 4716257.5 :w 1.0)
+                                 (new 'static 'vector :x 21544.96 :y 40140.8 :z 4060037.0 :w 1.0)
+                                 (new 'static 'vector :x -1514004.5 :y -36413.44 :z 3100303.2 :w 1.0)
+                                 (new 'static 'vector :x -1577246.8 :y -34693.12 :z 2983854.0 :w 1.0)
+                                 (new 'static 'vector :x -1469562.9 :y -35471.36 :z 2937077.8 :w 1.0)
+                                 (new 'static 'vector :x -1398415.4 :y -34816.0 :z 2833653.8 :w 1.0)
+                                 (new 'static 'vector :x -1494220.8 :y -36044.8 :z 2731745.2 :w 1.0)
+                                 (new 'static 'vector :x -1468866.5 :y -32727.04 :z 2603008.0 :w 1.0)
+                                 (new 'static 'vector :x -1342464.0 :y -33792.0 :z 2596536.2 :w 1.0)
+                                 (new 'static 'vector :x -1404190.8 :y -25436.16 :z 2462310.5 :w 1.0)
+                                 )
+        )
+
+(deftype destroy-camera-info (structure)
+  ((name              string)
+   (radius            float)
+   (pivot-pos         vector  :inline)
+   (inited?           symbol)
+   (final?            symbol)
+   (pull-out-camera?  symbol)
+   )
+  )
+
+
+;; og:preserve-this these nodes (#x7f to #x82 in the prototype) were added to game-task-h.gc and game-task.gc.
+(define *dark-tower-task-nodes*
+  (new 'static 'boxed-array :type uint16
+    (game-task-node city-destroy-darkeco-tower1)
+    (game-task-node city-destroy-darkeco-tower2)
+    (game-task-node city-destroy-darkeco-tower3)
+    (game-task-node city-destroy-darkeco-tower4)
+    )
+  )
+
+;; og:preserve-this *initial-orb-pos* is defined here in the prototype. the final version already defines it, with the
+;; same value, in destroy-dark-eco.gc.
+
+(define *destroy-cameras*
+  (new 'static 'boxed-array :type destroy-camera-info
+    (new 'static 'destroy-camera-info
+      :name "camera-328"
+      :radius 61440.0
+      :inited? #f
+      :final? #f
+      :pull-out-camera? #f
+      )
+    (new 'static 'destroy-camera-info
+      :name "camera-327"
+      :radius 61440.0
+      :inited? #f
+      :final? #f
+      :pull-out-camera? #f
+      )
+    (new 'static 'destroy-camera-info
+      :name "camera-317"
+      :radius 61440.0
+      :inited? #f
+      :final? #f
+      :pull-out-camera? #f
+      )
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #f)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #f)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #t)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #f)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #t)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #t)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #f)
+    (new 'static 'destroy-camera-info :name "" :radius 61440.0 :inited? #f :final? #f :pull-out-camera? #f)
+    )
+  )
+
+(define *dark-tower-list* (new 'static 'boxed-array :type tower-layout :length 0 :allocated-length 11))
+
+(define *dark-tower-0*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x2
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 0) *dark-tower-0*)
+
+(define *dark-tower-1*
+  (new 'static 'tower-layout
+    :xz-base 1.5
+    :y-base 0.9
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x2
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x708
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 1) *dark-tower-1*)
+
+(define *dark-tower-2*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 0.85
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 1.0
+        :y-scale 1.0
+        :rotation 5461.3335
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x2
+        )
+      )
+    :lightning-travel-time #xe10
+    :lightning-total-period #xe10
+    :num-lightning-segs 2
+    )
+  )
+
+(set! (-> *dark-tower-list* 2) *dark-tower-2*)
+
+(define *dark-tower-3*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 3) *dark-tower-3*)
+
+(define *dark-tower-4*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 4) *dark-tower-4*)
+
+(define *dark-tower-5*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 5) *dark-tower-5*)
+
+(define *dark-tower-6*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    )
+  )
+
+(set! (-> *dark-tower-list* 6) *dark-tower-6*)
+
+(define *dark-tower-7*
+  (new 'static 'tower-layout
+    :xz-base 1.75
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 1.0
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      )
+    :lightning-travel-time #xea6
+    :lightning-total-period #xfd2
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 7) *dark-tower-7*)
+
+(define *dark-tower-8*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    )
+  )
+
+(set! (-> *dark-tower-list* 8) *dark-tower-8*)
+
+(define *dark-tower-9*
+  (new 'static 'tower-layout
+    :xz-base 1.4
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 0.9
+        :y-scale 1.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      )
+    :lightning-travel-time #x708
+    :lightning-total-period #x960
+    )
+  )
+
+(set! (-> *dark-tower-list* 9) *dark-tower-9*)
+
+(define *dark-tower-10*
+  (new 'static 'tower-layout
+    :xz-base 1.75
+    :y-base 1.1
+    :segments (new 'static 'boxed-array :type segment-layout
+      (new 'static 'segment-layout
+        :xz-scale 1.0
+        :y-scale 1.0
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #t
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x1
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #t :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        )
+      (new 'static 'segment-layout
+        :xz-scale 0.8
+        :y-scale 0.9
+        :rotation 32768.0
+        :xz-relative? #t
+        :y-relative? #t
+        :no-cap? #f
+        :puffers (new 'static 'inline-array puffer-layout 4
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          (new 'static 'puffer-layout :exists? #f :period #x4b0 :duration #x384 :offset #x1c2 :use-rand-offset? #t)
+          )
+        :flags #x2
+        )
+      )
+    :lightning-travel-time #x9f6
+    :lightning-total-period #xb22
+    :num-lightning-segs 1
+    )
+  )
+
+(set! (-> *dark-tower-list* 10) *dark-tower-10*)
+
+(define *empty-mh-squad-member-settings*
+  (new 'static 'inline-array mh-squad-member-settings 3
+    (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-grunt) :max-target-count #x7f)
+    (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-flitter) :max-target-count #x7f)
+    (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-predator) :max-target-count #x7f)
+    )
+  )
+
+(define *destroy-mh-squad-settings*
+  (new 'static 'boxed-array :type mh-squad-settings
+    (new 'static 'mh-squad-settings
+      :grunt-settings (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-grunt) :max-target-count #x7f)
+      :flitter-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-flitter)
+        :max-target-count #x7f
+        :target-count 6
+        )
+      :predator-settings (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-predator) :max-target-count #x7f)
+      )
+    (new 'static 'mh-squad-settings
+      :grunt-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-grunt)
+        :max-target-count #x7f
+        :target-count 2
+        )
+      :flitter-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-flitter)
+        :max-target-count #x7f
+        :target-count 2
+        )
+      :predator-settings (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-predator) :max-target-count #x7f)
+      )
+    (new 'static 'mh-squad-settings
+      :grunt-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-grunt)
+        :max-target-count #x7f
+        :target-count 3
+        )
+      :flitter-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-flitter)
+        :max-target-count #x7f
+        :target-count 3
+        )
+      :predator-settings (new 'static 'mh-squad-member-settings :object-type (traffic-type metalhead-predator) :max-target-count #x7f)
+      )
+    (new 'static 'mh-squad-settings
+      :grunt-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-grunt)
+        :max-target-count #x7f
+        :target-count 3
+        )
+      :flitter-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-flitter)
+        :max-target-count #x7f
+        :target-count 3
+        )
+      :predator-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-predator)
+        :max-target-count #x7f
+        :target-count 1
+        )
+      )
+    (new 'static 'mh-squad-settings
+      :grunt-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-grunt)
+        :max-target-count #x7f
+        :target-count 4
+        )
+      :flitter-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-flitter)
+        :max-target-count #x7f
+        :target-count 8
+        )
+      :predator-settings (new 'static 'mh-squad-member-settings
+        :object-type (traffic-type metalhead-predator)
+        :max-target-count #x7f
+        :target-count 2
+        )
+      )
+    )
+  )

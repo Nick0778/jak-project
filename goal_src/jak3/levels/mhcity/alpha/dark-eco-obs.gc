@@ -1,0 +1,277 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: dark-eco-obs.gc
+;; name in dgo: dark-eco-obs
+;; dgos: LCTYDEST
+
+;; og:preserve-this
+;; This file comes from Jak 3 (Jul 12, 2004 prototype) and does not exist in the final version.
+;; The -proto suffix avoids conflicts with the final version of the orb in destroy-dark-eco.gc.
+
+;; DECOMP BEGINS
+
+(deftype dark-eco-orb-proto (process-focusable)
+  ((parent-tower    handle)
+   (last-attack-id  uint32)
+   (hit-points      float)
+   (is-bound?       symbol)
+   (rod-of-god      handle)
+   )
+  (:state-methods
+    active
+    hit
+    die
+    )
+  (:methods
+    (update-orb-pos (_type_) quaternion)
+    )
+  )
+
+
+(defskelgroup skel-dark-eco-orb-proto mhcity-de-tower-egg mhcity-de-tower-egg-lod0-jg mhcity-de-tower-egg-idle-ja
+              ((mhcity-de-tower-egg-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 8)
+              )
+
+(defbehavior dark-eco-orb-proto-init-by-other dark-eco-orb-proto ((arg0 handle) (arg1 symbol) (arg2 vector) (arg3 float))
+  (set! (-> self level) (level-get *level* 'lctydest))
+  (let ((s2-0 (new 'process 'collide-shape-moving self (collide-list-enum usually-hit-by-player))))
+    (set! (-> s2-0 dynam) (copy *standard-dynamics* 'process))
+    (set! (-> s2-0 reaction) cshape-reaction-default)
+    (set! (-> s2-0 no-reaction)
+          (the-as (function collide-shape-moving collide-query vector vector object) nothing)
+          )
+    (set! (-> s2-0 penetrate-using)
+          (penetrate
+            generic-attack
+            lunge
+            flop
+            punch
+            spin
+            roll
+            uppercut
+            bonk
+            tube
+            vehicle
+            flut-attack
+            board
+            mech-punch
+            dark-punch
+            dark-smack
+            )
+          )
+    (let ((s1-0 (new 'process 'collide-shape-prim-mesh s2-0 (the-as uint 0) (the-as uint 0))))
+      (set! (-> s1-0 prim-core collide-as) (collide-spec pusher))
+      (set! (-> s1-0 prim-core collide-with) (collide-spec jak player-list projectile))
+      (set! (-> s1-0 prim-core action) (collide-action solid no-standon))
+      (set! (-> s1-0 transform-index) 0)
+      (set-vector! (-> s1-0 local-sphere) 0.0 8192.0 0.0 24576.0)
+      (set! (-> s2-0 total-prims) (the-as uint 1))
+      (set! (-> s2-0 root-prim) s1-0)
+      )
+    (pusher-init s2-0)
+    (set! (-> s2-0 nav-radius) (* 0.75 (-> s2-0 root-prim local-sphere w)))
+    (let ((v1-18 (-> s2-0 root-prim)))
+      (set! (-> s2-0 backup-collide-as) (-> v1-18 prim-core collide-as))
+      (set! (-> s2-0 backup-collide-with) (-> v1-18 prim-core collide-with))
+      )
+    (set! (-> s2-0 event-self) 'touched)
+    (set! (-> s2-0 max-iteration-count) (the-as uint 2))
+    (set! (-> self root) s2-0)
+    )
+  (set! (-> self parent-tower) arg0)
+  (quaternion-identity! (-> self root quat))
+  (update-orb-pos self)
+  ;; og:preserve-this attack-id has a different offset in the prototype's game-info
+  (let* ((v1-25 *game-info*)
+         (a0-12 (+ (-> v1-25 attack-id) 1))
+         )
+    (set! (-> v1-25 attack-id) a0-12)
+    (set! (-> self last-attack-id) a0-12)
+    )
+  (set! (-> self hit-points) 10.0)
+  (initialize-skeleton
+    self
+    (the-as skeleton-group (art-group-get-by-name *level* "skel-dark-eco-orb-proto" (the-as (pointer level) #f)))
+    (the-as pair 0)
+    )
+  (set! (-> self is-bound?) arg1)
+  (set! (-> self rod-of-god) (the-as handle #f))
+  (if (not (-> self is-bound?))
+      (vector-copy! (-> self root trans) arg2)
+      )
+  (set-vector! (-> self root scale) arg3 arg3 arg3 1.0)
+  (go-virtual active)
+  )
+
+(deftype orb-pos-query (structure)
+  ((pos     vector      :inline)
+   (orient  quaternion  :inline)
+   )
+  )
+
+
+(defmethod update-orb-pos ((this dark-eco-orb-proto))
+  (when (-> this is-bound?)
+    (let ((a0-5 (as-type (handle->process (-> this parent-tower)) process-focusable))
+          (s5-1 (new 'stack-no-clear 'orb-pos-query))
+          )
+      (when a0-5
+        (send-event a0-5 'get-orb-pos s5-1)
+        (vector-copy! (-> this root trans) (-> s5-1 pos))
+        (quaternion-copy! (-> this root quat) (-> s5-1 orient))
+        (quaternion-rotate-local-x! (-> this root quat) (-> this root quat) -1820.4445)
+        )
+      )
+    )
+  )
+
+(defstate die (dark-eco-orb-proto)
+  :virtual #t
+  :code (behavior ()
+    (sound-play "egg-explode")
+    (let ((v1-2 (-> self root root-prim)))
+      (set! (-> v1-2 prim-core collide-as) (collide-spec))
+      (set! (-> v1-2 prim-core collide-with) (collide-spec))
+      )
+    0
+    (let ((gp-1 (quaternion->matrix (new 'stack-no-clear 'matrix) (-> self root quat))))
+      (vector-copy! (-> gp-1 trans) (-> self root trans))
+      ;; og:preserve-this the prototype uses part group 260, which is an unrelated effect in the final version.
+      ;; use the same group as the final version of the orb.
+      (if (logtest? (-> group-puffer-egg-explode flags) (sp-group-flag sp13))
+          (part-tracker-spawn part-tracker-subsampler :to *entity-pool* :group group-puffer-egg-explode :mat-joint gp-1)
+          (part-tracker-spawn part-tracker :to *entity-pool* :group group-puffer-egg-explode :mat-joint gp-1)
+          )
+      )
+    (suspend-for (seconds 0.1)
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (suspend-for (seconds 1)
+      )
+    (send-event (handle->process (-> self parent-tower)) 'orb-destroyed)
+    )
+  :post (behavior ()
+    (ja-post)
+    )
+  )
+
+(defbehavior dark-eco-orb-proto-event-handler dark-eco-orb-proto ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('beacon)
+     (when (not (handle->process (-> self rod-of-god)))
+       (let ((gp-0 (new 'stack-no-clear 'task-arrow-params)))
+         (vector-copy! (-> gp-0 pos) (-> self root trans))
+         (quaternion-identity! (-> gp-0 quat))
+         (set! (-> gp-0 flags) (task-arrow-flags))
+         (set! (-> gp-0 map-icon) (the-as uint 12))
+         (logior! (-> gp-0 flags) (task-arrow-flags taf5 taf6 taf7))
+         (let ((v0-0 (the-as object (process->handle (task-arrow-spawn gp-0 self)))))
+           (set! (-> self rod-of-god) (the-as handle v0-0))
+           v0-0
+           )
+         )
+       )
+     )
+    (('die-fast)
+     (deactivate self)
+     )
+    (('touched)
+     (send-event (ppointer->process (-> self parent)) 'child-touched)
+     #t
+     )
+    (('attack)
+     (let ((gp-1 (the-as attack-info (-> arg3 param 1))))
+       (when (and (!= (-> gp-1 id) (-> self last-attack-id))
+                  (logtest? (-> gp-1 penetrate-using) (penetrate flop punch spin uppercut))
+                  (not (logtest? (penetrate dark-bomb) (-> gp-1 penetrate-using)))
+                  )
+         (sound-play "egg-gethit")
+         (set! (-> self last-attack-id) (-> gp-1 id))
+         ;; og:preserve-this penetrate-using->damage returns an int in the prototype and a float in the final version
+         (let ((f0-3 (if (logtest? (attack-mask damage) (-> gp-1 mask))
+                         (-> gp-1 damage)
+                         (penetrate-using->damage (-> gp-1 penetrate-using))
+                         )
+                     )
+               )
+           (set! (-> self hit-points) (- (-> self hit-points) f0-3))
+           )
+         (go-virtual hit)
+         (return #t)
+         )
+       )
+     #f
+     )
+    )
+  )
+
+(defstate hit (dark-eco-orb-proto)
+  :virtual #t
+  :event dark-eco-orb-proto-event-handler
+  :trans (behavior ()
+    (update-orb-pos self)
+    (if (>= 0.0 (-> self hit-points))
+        (go-virtual die)
+        )
+    )
+  :code (behavior ()
+    (ja-channel-push! 1 (seconds 0.1))
+    (ja-no-eval :group! mhcity-de-tower-egg-hit-ja :num! (seek! max 0.5) :frame-num 5.0)
+    (until (ja-done? 0)
+      (suspend)
+      (ja :num! (seek! max 0.5))
+      )
+    (go-virtual active)
+    )
+  :post (behavior ()
+    (transform-post)
+    (do-push-aways (-> self root))
+    )
+  )
+
+(defstate active (dark-eco-orb-proto)
+  :virtual #t
+  :event dark-eco-orb-proto-event-handler
+  :trans (behavior ()
+    (update-orb-pos self)
+    (when (handle->process (-> self rod-of-god))
+      (let ((f30-0 (vector-vector-xz-distance (target-pos 0) (-> self root trans))))
+        0.0
+        (let* ((f1-0 (lerp-scale 0.0 1.0 f30-0 81920.0 491520.0))
+               (f0-2 (fmax 0.0 (fmin 1.0 f1-0)))
+               )
+          (send-event (handle->process (-> self rod-of-god)) 'set-alpha f0-2)
+          )
+        (send-event (handle->process (-> self rod-of-god)) 'set-position (-> self root trans))
+        (if (< f30-0 61440.0)
+            (send-event (handle->process (-> self rod-of-god)) 'hide-keep-minimap)
+            )
+        )
+      )
+    (if (>= 0.0 (-> self hit-points))
+        (go-virtual die)
+        )
+    )
+  :code (behavior ()
+    (ja-channel-push! 1 (seconds 0.2))
+    (until #f
+      (let* ((f30-0 0.15)
+             (f28-0 0.19999999)
+             (f30-1 (+ f30-0 (* f28-0 (rand-float-gen))))
+             )
+        (ja-no-eval :group! mhcity-de-tower-egg-idle-ja :num! (seek! max f30-1) :frame-num 0.0)
+        (until (ja-done? 0)
+          (suspend)
+          (ja :num! (seek! max f30-1))
+          )
+        )
+      )
+    #f
+    )
+  :post (behavior ()
+    (transform-post)
+    (do-push-aways (-> self root))
+    )
+  )

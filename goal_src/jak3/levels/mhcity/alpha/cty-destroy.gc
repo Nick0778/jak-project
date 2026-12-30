@@ -1,0 +1,660 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; name: cty-destroy.gc
+;; name in dgo: cty-destroy
+;; dgos: LCTYDEST
+
+;; og:preserve-this
+;; This file comes from Jak 3 (Jul 12, 2004 prototype) and does not exist in the final version.
+;; The -proto suffix avoids conflicts with the final version of the task manager in destroy-dark-eco.gc.
+;; Requires dark-eco-obs.gc and darkeco-setup.gc, plus *initial-orb-pos* from the final version of destroy-dark-eco.gc.
+
+;; og:preserve-this the nodes of the prototype that the final version does not have (dark-punch-intro, tower1 to tower4 and
+;; crack-door) were added to game-task-h.gc and game-task.gc.
+
+;; DECOMP BEGINS
+
+(deftype task-manager-destroy-darkeco-proto (task-manager)
+  ((destroy-man  handle)
+   )
+  )
+
+(deftype cty-destroy-manager (process)
+  ((state-time          time-frame)
+   (stage-index         int8)
+   (tower-names         string  11)
+   (cam-index           int8)
+   (rod-of-god          handle)
+   (initial-orb         handle)
+   (cached-cam-tangent  vector  :inline)
+   (minimap             connection-minimap)
+   )
+  (:state-methods
+    active
+    tower-climb
+    wither
+    destroy-initial-egg
+    play-initial-egg-scene
+    show-gate-weaken
+    waiting-for-shatter
+    )
+  (:methods
+    (init! (_type_) int)
+    (cty-destroy-manager-method-22 (_type_) none)
+    (cty-destroy-manager-method-23 (_type_) none)
+    (cty-destroy-manager-method-24 (_type_) none)
+    (cty-destroy-manager-method-25 (_type_) none)
+    (go-next-stage! (_type_) object)
+    (cty-destroy-manager-method-27 (_type_) none)
+    (cty-destroy-manager-method-28 (_type_) none)
+    (cty-destroy-manager-method-29 (_type_) none)
+    (target-in-tower-range? (_type_ int) symbol)
+    (activate-next-towers! (_type_) symbol)
+    (cty-destroy-manager-method-32 (_type_) none)
+    (seek-camera-trans! (_type_ vector) vector)
+    (seek-camera-dir! (_type_ vector) vector)
+    (seek-camera-fov! (_type_ float) object)
+    (demo-dark-punch () _type_ :state)
+    (handle-event (_type_ process int symbol event-message-block) object)
+    )
+  )
+
+(defbehavior cty-destroy-manager-init-by-other cty-destroy-manager ()
+  ;; og:preserve-this added, the default 256 bytes are not enough on PC (show-gate-weaken needs 304)
+  (stack-size-set! (-> self main-thread) 512)
+  (init! self)
+  (go-virtual active)
+  )
+
+(defbehavior cty-destroy-event-handler cty-destroy-manager ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (handle-event self arg0 arg1 arg2 arg3)
+  )
+
+(defmethod init! ((this cty-destroy-manager))
+  (set! (-> this minimap) #f)
+  (set-setting! 'mh-enemy-settings #f 0.0 *empty-mh-squad-member-settings*)
+  (dotimes (v1-2 (-> *destroy-cameras* length))
+    )
+  (let ((v0-1 -1))
+    (set! (-> this cam-index) v0-1)
+    v0-1
+    )
+  )
+
+(defstate active (cty-destroy-manager)
+  :virtual #t
+  :event cty-destroy-event-handler
+  :enter (behavior ()
+    (set! (-> self stage-index) -1)
+    (dotimes (v1-1 11)
+      (set! (-> self tower-names v1-1) (-> *dark-tower-ent-names* v1-1))
+      )
+    )
+  :code (behavior ()
+    (suspend)
+    (cond
+      ((not (task-node-closed? (game-task-node city-destroy-darkeco-dark-punch)))
+       (go-virtual destroy-initial-egg)
+       )
+      (else
+        (send-event (ppointer->process *time-of-day*) 'change 'ratio 0.1)
+        (set! (-> self stage-index) -1)
+        (dotimes (gp-0 (-> *dark-tower-task-nodes* length))
+          (if (task-node-closed? (the-as game-task-node (-> *dark-tower-task-nodes* gp-0)))
+              (+! (-> self stage-index) 1)
+              )
+          )
+        (suspend)
+        (activate-next-towers! self)
+        (+! (-> self stage-index) 1)
+        (if (= (-> self stage-index) 4)
+            (go-virtual waiting-for-shatter)
+            (go-virtual tower-climb)
+            )
+        )
+      )
+    )
+  )
+
+(defmethod relocate ((this cty-destroy-manager) (offset int))
+  (call-parent-method this offset)
+  )
+
+(defbehavior guarantee-targ-darkjak process ((arg0 symbol))
+  (until (process-release? *target*)
+    (suspend)
+    )
+  (suspend)
+  ;; og:preserve-this added force-on, like the final version. without it, jak loses darkjak every frame if he has no dark eco.
+  (send-event *target* 'change-mode 'darkjak #f (if arg0
+                                                    (darkjak-stage force-on active no-anim)
+                                                    (darkjak-stage force-on active)
+                                                    )
+              )
+  )
+
+(defstate wither (cty-destroy-manager)
+  :virtual #t
+  :event cty-destroy-event-handler
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (dotimes (gp-0 11)
+      (when (= (-> *dark-tower-stages* gp-0) (-> self stage-index))
+        (let ((s5-0 (new 'stack-no-clear 'event-message-block)))
+          (set! (-> s5-0 from) (process->ppointer self))
+          (set! (-> s5-0 num-params) 0)
+          (set! (-> s5-0 message) 'wither)
+          (let ((s4-0 send-event-function)
+                (v1-8 (entity-by-name (-> self tower-names gp-0)))
+                )
+            (s4-0
+              (if v1-8
+                  (-> v1-8 extra process)
+                  )
+              s5-0
+              )
+            )
+          )
+        )
+      )
+    )
+  :trans (behavior ()
+    '()
+    )
+  :code (behavior ()
+    (suspend-for (seconds 1.5)
+      )
+    (guarantee-targ-darkjak #f)
+    (go-next-stage! self)
+    (sleep-code)
+    )
+  )
+
+(defmethod activate-next-towers! ((this cty-destroy-manager))
+  (with-pp
+    (dotimes (s5-0 11)
+      (when (= (-> *dark-tower-stages* s5-0) (+ (-> this stage-index) 1))
+        (if (not (-> this minimap))
+            (set! (-> this minimap)
+                  (add-icon!
+                    *minimap*
+                    this
+                    (the-as uint 13)
+                    (the-as int #f)
+                    (-> *dark-tower-locations* (-> *dark-tower-minimap-indices* (+ (-> this stage-index) 1)))
+                    0
+                    )
+                  )
+            )
+        (let ((s4-0 (new 'stack-no-clear 'event-message-block)))
+          (set! (-> s4-0 from) (process->ppointer pp))
+          (set! (-> s4-0 num-params) 0)
+          (set! (-> s4-0 message) 'make-active-tower)
+          (let ((s3-0 send-event-function)
+                (v1-18 (entity-by-name (-> this tower-names s5-0)))
+                )
+            (s3-0
+              (if v1-18
+                  (-> v1-18 extra process)
+                  )
+              s4-0
+              )
+            )
+          )
+        )
+      )
+    #f
+    )
+  )
+
+(defstate waiting-for-shatter (cty-destroy-manager)
+  :virtual #t
+  :enter (behavior ()
+    (when (-> self minimap)
+      (kill-callback (-> *minimap* engine) (-> self minimap))
+      (set! (-> self minimap) #f)
+      )
+    (add-icon! *minimap* self (the-as uint 13) (the-as int #f) *initial-orb-pos* 0)
+    )
+  :trans (behavior ()
+    (let ((gp-0 (entity-by-name "mhcity-dark-eco-door-1")))
+      (if (and gp-0 *target* (and (< (vector-vector-xz-distance (target-pos 0) (-> gp-0 extra trans)) 204800.0)
+                                  (not (logtest? (-> *target* focus-status) (focus-status pilot-riding)))
+                                  )
+               )
+          (send-event *target* 'change-mode 'darkjak #f (darkjak-stage force-on active))
+          )
+      )
+    )
+  :code (behavior ()
+    (suspend-for (seconds 3)
+      )
+    (dotimes (gp-1 11)
+      (let ((s5-0 (new 'stack-no-clear 'event-message-block)))
+        (set! (-> s5-0 from) (process->ppointer self))
+        (set! (-> s5-0 num-params) 1)
+        (set! (-> s5-0 message) 'set-no-kill)
+        (set! (-> s5-0 param 0) (the-as uint #f))
+        (let ((s4-0 send-event-function)
+              (v1-10 (entity-by-name (-> self tower-names gp-1)))
+              )
+          (s4-0
+            (if v1-10
+                (-> v1-10 extra process)
+                )
+            s5-0
+            )
+          )
+        )
+      )
+    (remove-setting! 'exclusive-load)
+    (sleep-code)
+    )
+  )
+
+(defmethod go-next-stage! ((this cty-destroy-manager))
+  (+! (-> this stage-index) 1)
+  (cond
+    ((= (-> this stage-index) 4)
+     (go (method-of-object this waiting-for-shatter))
+     )
+    (else
+      (if (> (-> this stage-index) 0)
+          (task-node-close! (the-as game-task-node (-> *dark-tower-task-nodes* (+ (-> this stage-index) -1))) 'event)
+          )
+      (go (method-of-object this tower-climb))
+      )
+    )
+  )
+
+(defstate play-initial-egg-scene (cty-destroy-manager)
+  :virtual #t
+  :code (behavior ()
+    (until (process-grab? *target* #f)
+      (suspend)
+      )
+    (process-spawn scene-player :init scene-player-init "city-get-dark-punch" #t #f :name "scene-player")
+    (suspend-for (seconds 1)
+      )
+    ;; og:preserve-this added force-on, like the final version.
+    (send-event *target* 'change-mode 'darkjak #f (darkjak-stage force-on active no-anim))
+    (while *scene-player*
+      (suspend)
+      )
+    (task-node-close! (game-task-node city-destroy-darkeco-dark-punch) 'event)
+    (set-setting! 'airlock #f 0.0 0)
+    (go-virtual show-gate-weaken)
+    )
+  )
+
+(defstate destroy-initial-egg (cty-destroy-manager)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('orb-destroyed)
+       (send-event (ppointer->process *time-of-day*) 'change 'ratio 0.1)
+       (go-virtual play-initial-egg-scene)
+       )
+      (else
+        (cty-destroy-event-handler proc argc message block)
+        )
+      )
+    )
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (let ((gp-0 (process-spawn
+                  dark-eco-orb-proto
+                  (process->handle self)
+                  #f
+                  *initial-orb-pos*
+                  1.0
+                  :name "dark-eco-orb-proto"
+                  :to self
+                  )
+                )
+          )
+      (set! (-> self initial-orb) (process->handle (-> gp-0 0)))
+      (let ((s5-1 (new 'stack-no-clear 'task-arrow-params)))
+        (vector-copy! (-> s5-1 pos) *initial-orb-pos*)
+        (quaternion-identity! (-> s5-1 quat))
+        (set! (-> s5-1 flags) (task-arrow-flags))
+        (set! (-> s5-1 map-icon) (the-as uint 13))
+        (logior! (-> s5-1 flags) (task-arrow-flags taf3 taf7))
+        (set! (-> self rod-of-god) (process->handle (task-arrow-spawn s5-1 (-> gp-0 0))))
+        )
+      )
+    )
+  :trans (behavior ()
+    (let ((f0-0 (vector-vector-xz-distance (target-pos 0) *initial-orb-pos*)))
+      0.0
+      (let* ((f1-1 (lerp-scale 0.0 1.0 f0-0 40960.0 81920.0))
+             (f0-2 (fmax 0.0 (fmin 1.0 f1-1)))
+             )
+        (send-event (handle->process (-> self rod-of-god)) 'set-alpha f0-2)
+        )
+      )
+    )
+  :code sleep-code
+  )
+
+(defstate tower-climb (cty-destroy-manager)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('orb-destroyed)
+       (send-event *target* 'change-mode 'darkjak #f (darkjak-stage force-on active))
+       (go-virtual show-gate-weaken)
+       )
+      (else
+        (cty-destroy-event-handler proc argc message block)
+        )
+      )
+    )
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (let ((a1-0 (new 'stack-no-clear 'array 'symbol 10)))
+      (set! (-> a1-0 9) #f)
+      (set! (-> a1-0 8) #f)
+      (set! (-> a1-0 7) #f)
+      (set! (-> a1-0 6) #f)
+      (set! (-> a1-0 5) #f)
+      (set! (-> a1-0 4) #f)
+      (set! (-> a1-0 3) #f)
+      (set! (-> a1-0 2) 'mhcityb)
+      (set! (-> a1-0 1) 'mhcitya)
+      (set! (-> a1-0 0) 'ctywide-mh)
+      (want-levels *load-state* a1-0)
+      )
+    (want-display-level *load-state* 'mhcitya 'display)
+    (want-display-level *load-state* 'mhcityb 'display)
+    )
+  :trans (behavior ()
+    (if (time-elapsed? (-> self state-time) (seconds 2.5))
+        (set-setting! 'mh-enemy-settings #f 0.0 (-> *destroy-mh-squad-settings* (-> self stage-index)))
+        )
+    )
+  :code sleep-code
+  )
+
+(defmethod task-manager-method-25 ((this task-manager-destroy-darkeco-proto))
+  (send-event (ppointer->process *time-of-day*) 'change 'ratio 1.0)
+  (call-parent-method this)
+  (none)
+  )
+
+(defmethod init! ((this task-manager-destroy-darkeco-proto))
+  (call-parent-method this)
+  (send-event (ppointer->process *time-of-day*) 'change 'hour 19)
+  (send-event (ppointer->process *time-of-day*) 'change 'ratio 0.0)
+  (set! (-> this destroy-man)
+        (process->handle
+          (-> (process-spawn cty-destroy-manager :name "cty-destroy-manager" :to this :stack-size #x8000) 0)
+          )
+        )
+  (none)
+  )
+
+(defstate active (task-manager-destroy-darkeco-proto)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (let ((v1-0 (new 'stack-no-clear 'event-message-block)))
+      (set! (-> v1-0 from) (process->ppointer proc))
+      (set! (-> v1-0 num-params) argc)
+      (set! (-> v1-0 message) message)
+      (set! (-> v1-0 param 0) (-> block param 0))
+      (set! (-> v1-0 param 1) (-> block param 1))
+      (set! (-> v1-0 param 2) (-> block param 2))
+      (set! (-> v1-0 param 3) (-> block param 3))
+      (set! (-> v1-0 param 4) (-> block param 4))
+      (set! (-> v1-0 param 5) (-> block param 5))
+      (send-event-function (handle->process (-> self destroy-man)) v1-0)
+      )
+    )
+  :code sleep-code
+  )
+
+(defmethod seek-camera-trans! ((this cty-destroy-manager) (arg0 vector))
+  (let ((v1-0 *camera*))
+    (when v1-0
+      (let ((s4-0 (-> v1-0 slave)))
+        (when s4-0
+          (let ((s5-0 (new 'stack-no-clear 'vector)))
+            (vector-copy! s5-0 (-> s4-0 0 saved-pt))
+            (let ((s3-0 (new 'stack-no-clear 'vector)))
+              0.0
+              0.0
+              (vector-! s3-0 arg0 s5-0)
+              (let* ((f0-2 (vector-normalize-ret-len! s3-0 1.0))
+                     (f1-0 (lerp-scale 0.0 1.0 f0-2 2048.0 81920.0))
+                     (f0-4 (fmax 0.0 (fmin 1.0 f1-0)))
+                     )
+                (vector+float*! s5-0 s5-0 s3-0 (* 122880.0 (seconds-per-frame) f0-4))
+                )
+              )
+            (vector-copy! (-> s4-0 0 saved-pt) s5-0)
+            (vector-copy! arg0 s5-0)
+            )
+          arg0
+          )
+        )
+      )
+    )
+  )
+
+(defmethod seek-camera-dir! ((this cty-destroy-manager) (arg0 vector))
+  (let ((v1-0 *camera*))
+    (when v1-0
+      (let ((s5-0 (-> v1-0 slave)))
+        (when s5-0
+          (let ((s4-0 arg0)
+                (f30-0 (fmax 0.0 (fmin 1.0 (* 10.0 (seconds-per-frame)))))
+                )
+            (vector-normalize! s4-0 1.0)
+            (if (< (vector-length (-> this cached-cam-tangent)) 0.5)
+                (vector-copy! (-> this cached-cam-tangent) s4-0)
+                )
+            (vector-lerp! (-> this cached-cam-tangent) (-> this cached-cam-tangent) s4-0 f30-0)
+            )
+          (vector-normalize! (-> this cached-cam-tangent) 1.0)
+          (forward-down->inv-matrix (-> s5-0 0 tracking inv-mat) (-> this cached-cam-tangent) (-> *camera* local-down))
+          (-> this cached-cam-tangent)
+          )
+        )
+      )
+    )
+  )
+
+(defmethod seek-camera-fov! ((this cty-destroy-manager) (arg0 float))
+  (let ((v1-0 *camera*))
+    (when v1-0
+      (let ((gp-0 (-> v1-0 slave)))
+        (when gp-0
+          (seek! (-> gp-0 0 fov) arg0 (* 2730.6667 (seconds-per-frame)))
+          (format *stdcon* "Fov is ~f~%" (* 0.005493164 (-> gp-0 0 fov)))
+          )
+        )
+      )
+    )
+  )
+
+(defmethod target-in-tower-range? ((this cty-destroy-manager) (arg0 int))
+  (let ((s5-0 (new 'stack-no-clear 'vector)))
+    (vector-copy! s5-0 (-> *dark-tower-locations* arg0))
+    (and (= (-> *dark-tower-stages* arg0) (-> this stage-index))
+         (< (+ -16384.0 (-> s5-0 y)) (-> (target-pos 0) y))
+         (< (vector-vector-xz-distance (target-pos 0) s5-0) (-> *destroy-cameras* arg0 radius))
+         )
+    )
+  )
+
+(define *gate-nodule-list* (new 'static 'boxed-array :type string
+                             "mhcity-dark-eco-nodule-1"
+                             "mhcity-dark-eco-nodule-2"
+                             "mhcity-dark-eco-nodule-3"
+                             "mhcity-dark-eco-nodule-4"
+                             "mhcity-dark-eco-nodule-5"
+                             )
+        )
+
+(define *dark-gate-name* "mhcity-dark-eco-door-1")
+
+(defstate show-gate-weaken (cty-destroy-manager)
+  :virtual #t
+  :event cty-destroy-event-handler
+  :enter (behavior ()
+    (set-setting! 'interp-time 'abs 0.0 0)
+    (remove-setting! 'string-min-length)
+    (remove-setting! 'string-max-length)
+    (remove-setting! 'string-min-height)
+    (remove-setting! 'string-max-height)
+    (set! (-> self cam-index) -1)
+    (when (-> self minimap)
+      (kill-callback (-> *minimap* engine) (-> self minimap))
+      (set! (-> self minimap) #f)
+      )
+    (activate-next-towers! self)
+    (set-time! (-> self state-time))
+    (process-grab? *target* #f)
+    (set! *artist-all-visible* #t)
+    (dotimes (gp-0 11)
+      (let ((s5-0 (new 'stack-no-clear 'event-message-block)))
+        (set! (-> s5-0 from) (process->ppointer self))
+        (set! (-> s5-0 num-params) 1)
+        (set! (-> s5-0 message) 'set-no-kill)
+        (set! (-> s5-0 param 0) (the-as uint #t))
+        (let ((s4-0 send-event-function)
+              (v1-28 (entity-by-name (-> self tower-names gp-0)))
+              )
+          (s4-0
+            (if v1-28
+                (-> v1-28 extra process)
+                )
+            s5-0
+            )
+          )
+        )
+      )
+    )
+  :exit (behavior ()
+    (remove-setting! 'entity-name)
+    (remove-setting! 'mode-name)
+    (set! *artist-all-visible* #f)
+    )
+  :trans (behavior ()
+    (set! (-> *ACTOR-bank* birth-max) 1000)
+    (set! *artist-all-visible* #t)
+    )
+  :code (behavior ()
+    (set-setting! 'entity-name "camera-346" 0.0 0)
+    (suspend-for (seconds 1)
+      )
+    (let* ((gp-1 (entity-by-name (-> *gate-nodule-list* (+ (-> self stage-index) 1))))
+           (v1-11 gp-1)
+           (a0-3 (if v1-11
+                     (-> v1-11 extra process)
+                     )
+                 )
+           )
+      (if (and gp-1 (or (not a0-3) (not (send-event a0-3 'explode))))
+          (logior! (-> gp-1 extra perm status) (entity-perm-status dead))
+          )
+      )
+    (suspend-for (seconds 1)
+      )
+    (cond
+      ((= (+ (-> self stage-index) 1) 4)
+       (let ((gp-3 (new 'stack-no-clear 'event-message-block)))
+         (set! (-> gp-3 from) (process->ppointer self))
+         (set! (-> gp-3 num-params) 0)
+         (set! (-> gp-3 message) 'break)
+         (let ((s5-0 send-event-function)
+               (v1-29 (entity-by-name *dark-gate-name*))
+               )
+           (s5-0
+             (if v1-29
+                 (-> v1-29 extra process)
+                 )
+             gp-3
+             )
+           )
+         )
+       (task-node-close! (game-task-node city-destroy-darkeco-crack-door) 'event)
+       (suspend-for (seconds 3.5)
+         )
+       (go-virtual wither)
+       )
+      ((= (-> self stage-index) -1)
+       (guarantee-targ-darkjak #t)
+       (go-virtual demo-dark-punch)
+       (go-next-stage! self)
+       )
+      (else
+        (remove-setting! 'entity-name)
+        (remove-setting! 'mode-name)
+        (suspend-for (seconds 0.25)
+          )
+        (go-virtual wither)
+        )
+      )
+    )
+  )
+
+(defmethod handle-event ((this cty-destroy-manager) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('get-camera)
+     (-> this cam-index)
+     )
+    (('set-camera)
+     (let ((v0-0 (the-as object (-> arg3 param 0))))
+       (set! (-> this cam-index) (the-as int v0-0))
+       v0-0
+       )
+     )
+    (else
+      #t
+      )
+    )
+  )
+
+(defstate demo-dark-punch (cty-destroy-manager)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('orb-destroyed)
+       (+! (-> self stage-index) 1)
+       (if (> (-> self stage-index) 0)
+           (task-node-close! (the-as game-task-node (-> *dark-tower-task-nodes* (+ (-> self stage-index) -1))) 'event)
+           )
+       (go-virtual show-gate-weaken)
+       )
+      )
+    )
+  :enter (behavior ()
+    '()
+    )
+  :trans (behavior ()
+    (let ((gp-0
+            (new 'stack 'font-context *font-default-matrix* 32 100 0.0 (font-color default) (font-flags shadow kerning))
+            )
+          )
+      (set-width! gp-0 400)
+      (set-height! gp-0 240)
+      (set-scale! gp-0 0.9)
+      (set! (-> gp-0 flags) (font-flags shadow kerning large))
+      (print-game-text (lookup-text! *common-text* (text-id text-05e7) #f) gp-0 #f 44 (bucket-id debug-no-zbuf1))
+      )
+    (when (and *target* (-> *target* next-state) (= (-> *target* next-state name) 'target-darkjak-smack))
+      (task-node-close! (game-task-node city-destroy-darkeco-dark-punch) 'event)
+      (task-node-close! (game-task-node city-destroy-darkeco-dark-punch-intro) 'event)
+      (go-next-stage! self)
+      )
+    )
+  :code (behavior ()
+    (until #f
+      (guarantee-targ-darkjak #t)
+      (suspend)
+      )
+    #f
+    )
+  )
